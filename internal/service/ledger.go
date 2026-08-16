@@ -67,10 +67,12 @@ func (s *LedgerService) Add(amountText, category, date, note string) (model.Entr
 	if err != nil {
 		return model.Entry{}, err
 	}
+	s.metrics.recordLoad()
 	entries = append(entries, entry)
 	if err := s.store.Save(entries); err != nil {
 		return model.Entry{}, err
 	}
+	s.metrics.recordSave()
 	return entry, nil
 }
 
@@ -82,6 +84,7 @@ type ListOptions struct {
 func (s *LedgerService) List(opts ListOptions) ([]model.Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.metrics.recordList()
 
 	entries, err := s.store.Load()
 	if err != nil {
@@ -205,6 +208,7 @@ func (s *LedgerService) CategoryStats(month string) ([]model.CategoryStat, error
 func (s *LedgerService) Delete(id string) (model.Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.metrics.recordDelete()
 
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -214,6 +218,7 @@ func (s *LedgerService) Delete(id string) (model.Entry, error) {
 	if err != nil {
 		return model.Entry{}, err
 	}
+	s.metrics.recordLoad()
 
 	index := -1
 	for i, entry := range entries {
