@@ -5,7 +5,7 @@ import "sort"
 type CategoryIndex map[string]*CategoryStat
 
 func NewCategoryIndex() CategoryIndex {
-	return nil
+	return CategoryIndex{}
 }
 
 func (idx CategoryIndex) Add(entry Entry) {
