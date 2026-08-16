@@ -24,13 +24,15 @@ var (
 type LedgerService struct {
 	store store.Store
 	mu    sync.Mutex
+	metrics metrics
 }
 
 func New(dataStore store.Store) *LedgerService {
-	return &LedgerService{store: dataStore}
+	return &LedgerService{store: dataStore, metrics: newMetrics()}
 }
 
 func (s *LedgerService) Add(amountText, category, date, note string) (model.Entry, error) {
+	s.metrics.recordAdd()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
