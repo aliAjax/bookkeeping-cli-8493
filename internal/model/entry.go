@@ -28,3 +28,7 @@ type CategoryStat struct {
 	Expense  money.Amount `json:"expense"`
 	Net      money.Amount `json:"net"`
 }
+
+func (s CategoryStat) Total() money.Amount {
+	return s.Income - s.Expense
+}

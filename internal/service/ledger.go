@@ -169,35 +169,14 @@ func (s *LedgerService) CategoryStats(month string) ([]model.CategoryStat, error
 	if err != nil {
 		return nil, err
 	}
-	stats := map[string]*model.CategoryStat{}
+	stats := model.NewCategoryIndex()
 	for _, entry := range entries {
 		if month != "" && !strings.HasPrefix(entry.Date, month+"-") {
 			continue
 		}
-		stat, ok := stats[entry.Category]
-		if !ok {
-			stat = &model.CategoryStat{Category: entry.Category}
-			stats[entry.Category] = stat
-		}
-		if entry.Amount > 0 {
-			stat.Income += entry.Amount
-		} else {
-			stat.Expense += -entry.Amount
-		}
+		stats.Add(entry)
 	}
-
-	result := make([]model.CategoryStat, 0, len(stats))
-	for _, stat := range stats {
-		stat.Net = stat.Income - stat.Expense
-		result = append(result, *stat)
-	}
-	sort.SliceStable(result, func(i, j int) bool {
-		if result[i].Net != result[j].Net {
-			return result[i].Net > result[j].Net
-		}
-		return result[i].Category < result[j].Category
-	})
-	return result, nil
+	return stats.Sorted(), nil
 }
 
 func (s *LedgerService) Delete(id string) (model.Entry, error) {
