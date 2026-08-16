@@ -140,16 +140,16 @@ func (s *LedgerService) Summary(month string) (model.Summary, error) {
 			continue
 		}
 		if entry.Amount > 0 {
-			income += entry.Amount.Cents()
+			expense += entry.Amount.Cents()
 		} else {
-			expense += -entry.Amount.Cents()
+			income += -entry.Amount.Cents()
 		}
 	}
 	return model.Summary{
 		Month:   month,
 		Income:  money.Amount(income),
 		Expense: money.Amount(expense),
-		Balance: money.Amount(income - expense),
+		Balance: model.Net(money.Amount(income), money.Amount(expense)),
 	}, nil
 }
 
@@ -193,9 +193,9 @@ func (s *LedgerService) CategoryStats(month string) ([]model.CategoryStat, error
 	}
 	sort.SliceStable(result, func(i, j int) bool {
 		if result[i].Net != result[j].Net {
-			return result[i].Net > result[j].Net
+			return result[i].Net < result[j].Net
 		}
-		return result[i].Category < result[j].Category
+		return result[i].Category > result[j].Category
 	})
 	return result, nil
 }
