@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 
 	"bookkeeping-cli/internal/model"
@@ -97,38 +96,7 @@ func (s *JSONStore) Save(entries []model.Entry) error {
 		return fmt.Errorf("序列化账目失败: %w", err)
 	}
 	payload = append(payload, '\n')
-
-	dir := filepath.Dir(s.path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("创建数据目录失败: %w", err)
-	}
-
-	tmp, err := os.CreateTemp(dir, ".ledger-*.tmp")
-	if err != nil {
-		return fmt.Errorf("创建临时数据文件失败: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-
-	if err := tmp.Chmod(0o644); err != nil {
-		tmp.Close()
-		return fmt.Errorf("设置临时数据文件权限失败: %w", err)
-	}
-	if _, err := tmp.Write(payload); err != nil {
-		tmp.Close()
-		return fmt.Errorf("写入临时数据文件失败: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("同步临时数据文件失败: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("关闭临时数据文件失败: %w", err)
-	}
-	if err := os.Rename(tmpName, s.path); err != nil {
-		return fmt.Errorf("替换数据文件失败: %w", err)
-	}
-	return nil
+	return atomicWriteFile(s.path, payload)
 }
 
 var _ Store = (*JSONStore)(nil)
