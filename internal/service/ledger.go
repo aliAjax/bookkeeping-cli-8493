@@ -24,10 +24,25 @@ var (
 type LedgerService struct {
 	store store.Store
 	mu    sync.Mutex
+	cache []model.Entry
+	loaded bool
 }
 
 func New(dataStore store.Store) *LedgerService {
 	return &LedgerService{store: dataStore}
+}
+
+func (s *LedgerService) loadLocked() ([]model.Entry, error) {
+	if s.loaded {
+		return s.cache, nil
+	}
+	entries, err := s.store.Load()
+	if err != nil {
+		return nil, err
+	}
+	s.cache = entries
+	s.loaded = true
+	return s.cache, nil
 }
 
 func (s *LedgerService) Add(amountText, category, date, note string) (model.Entry, error) {
@@ -61,12 +76,12 @@ func (s *LedgerService) Add(amountText, category, date, note string) (model.Entr
 		CreatedAt: now,
 	}
 
-	entries, err := s.store.Load()
+	entries, err := s.loadLocked()
 	if err != nil {
 		return model.Entry{}, err
 	}
-	entries = append(entries, entry)
-	if err := s.store.Save(entries); err != nil {
+	s.cache = append(entries, entry)
+	if err := s.store.Save(s.cache); err != nil {
 		return model.Entry{}, err
 	}
 	return entry, nil
@@ -81,7 +96,7 @@ func (s *LedgerService) List(opts ListOptions) ([]model.Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	entries, err := s.store.Load()
+	entries, err := s.loadLocked()
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +113,7 @@ func (s *LedgerService) List(opts ListOptions) ([]model.Entry, error) {
 		}
 	}
 
-	filtered := make([]model.Entry, 0, len(entries))
+	filtered := entries[:0]
 	for _, entry := range entries {
 		if opts.Month != "" && !strings.HasPrefix(entry.Date, opts.Month+"-") {
 			continue
@@ -108,6 +123,7 @@ func (s *LedgerService) List(opts ListOptions) ([]model.Entry, error) {
 		}
 		filtered = append(filtered, entry)
 	}
+	s.cache = filtered
 	sort.SliceStable(filtered, func(i, j int) bool {
 		if filtered[i].Date != filtered[j].Date {
 			return filtered[i].Date > filtered[j].Date
@@ -129,7 +145,7 @@ func (s *LedgerService) Summary(month string) (model.Summary, error) {
 		return model.Summary{}, err
 	}
 
-	entries, err := s.store.Load()
+	entries, err := s.loadLocked()
 	if err != nil {
 		return model.Summary{}, err
 	}
@@ -165,7 +181,7 @@ func (s *LedgerService) CategoryStats(month string) ([]model.CategoryStat, error
 		month = validatedMonth
 	}
 
-	entries, err := s.store.Load()
+	entries, err := s.loadLocked()
 	if err != nil {
 		return nil, err
 	}
@@ -208,25 +224,17 @@ func (s *LedgerService) Delete(id string) (model.Entry, error) {
 	if id == "" {
 		return model.Entry{}, ErrEmptyID
 	}
-	entries, err := s.store.Load()
+	entries, err := s.loadLocked()
 	if err != nil {
 		return model.Entry{}, err
 	}
 
-	index := -1
-	for i, entry := range entries {
-		if entry.ID == id {
-			index = i
-			break
-		}
-	}
-	if index < 0 {
+	updated, deleted, found := model.RemoveEntry(entries, id)
+	if !found {
 		return model.Entry{}, fmt.Errorf("%w: %s", ErrEntryNotFound, id)
 	}
-
-	deleted := entries[index]
-	entries = append(entries[:index], entries[index+1:]...)
-	if err := s.store.Save(entries); err != nil {
+	s.cache = updated
+	if err := s.store.Save(s.cache); err != nil {
 		return model.Entry{}, err
 	}
 	return deleted, nil
