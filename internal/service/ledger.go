@@ -113,7 +113,7 @@ func (s *LedgerService) List(opts ListOptions) ([]model.Entry, error) {
 		}
 	}
 
-	filtered := entries[:0]
+	filtered := make([]model.Entry, 0, len(entries))
 	for _, entry := range entries {
 		if opts.Month != "" && !strings.HasPrefix(entry.Date, opts.Month+"-") {
 			continue
@@ -123,7 +123,6 @@ func (s *LedgerService) List(opts ListOptions) ([]model.Entry, error) {
 		}
 		filtered = append(filtered, entry)
 	}
-	s.cache = filtered
 	sort.SliceStable(filtered, func(i, j int) bool {
 		if filtered[i].Date != filtered[j].Date {
 			return filtered[i].Date > filtered[j].Date

@@ -7,13 +7,14 @@ func CloneEntries(entries []Entry) []Entry {
 }
 
 func RemoveEntry(entries []Entry, id string) ([]Entry, Entry, bool) {
-	for i := range entries {
-		if entries[i].ID != id {
+	cloned := CloneEntries(entries)
+	for i := range cloned {
+		if cloned[i].ID != id {
 			continue
 		}
-		removed := entries[i]
-		entries = append(entries[:i], entries[i+1:]...)
-		return entries, removed, true
+		removed := cloned[i]
+		cloned = append(cloned[:i], cloned[i+1:]...)
+		return cloned, removed, true
 	}
 	return entries, Entry{}, false
 }
