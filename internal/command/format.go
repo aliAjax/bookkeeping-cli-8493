@@ -54,7 +54,7 @@ func printCategoryStats(stats []model.CategoryStat) {
 			stat.Category,
 			stat.Income.String(),
 			stat.Expense.String(),
-			model.Net(stat.Income, stat.Expense).String(),
+			stat.Total().String(),
 		)
 	}
 	_ = writer.Flush()

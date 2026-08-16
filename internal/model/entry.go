@@ -30,5 +30,5 @@ type CategoryStat struct {
 }
 
 func (s CategoryStat) Total() money.Amount {
-	return s.Income + s.Expense
+	return s.Income - s.Expense
 }
